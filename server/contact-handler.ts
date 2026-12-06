@@ -1,29 +1,10 @@
-/**
- * Shared contact handler for Bun (local API) and Cloudflare Pages Functions.
- * Sends mail via Resend REST API (Workers-compatible).
- */
+import { validateContactFields } from '../src/lib/contactFormValidation';
 
 export type ContactEnv = {
   RESEND_API_KEY?: string;
   CONTACT_INBOX_EMAIL?: string;
   RESEND_FROM_EMAIL?: string;
 };
-
-const MAX_NAME = 200;
-const MIN_MSG = 10;
-const MAX_MSG = 8000;
-
-const ALLOWED_TOPICS = new Set([
-  'Consulting — help us scale',
-  'Full-time role',
-  'Contract engagement',
-  'Speaking / writing',
-  'Just saying hi',
-]);
-
-const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]{1,199}$/u;
-const EMAIL_RE =
-  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
 function corsHeaders(req: Request): HeadersInit {
   const origin = req.headers.get('origin') ?? '*';
@@ -126,17 +107,9 @@ export async function handleContactRequest(req: Request, env: ContactEnv): Promi
   const topic = typeof rec.topic === 'string' ? rec.topic.trim() : '';
   const message = typeof rec.message === 'string' ? rec.message.trim() : '';
 
-  if (!NAME_RE.test(name) || name.length > MAX_NAME) {
-    return Response.json({ error: 'Invalid name' }, { status: 400, headers: corsHeaders(req) });
-  }
-  if (!EMAIL_RE.test(email)) {
-    return Response.json({ error: 'Invalid email' }, { status: 400, headers: corsHeaders(req) });
-  }
-  if (!topic || !ALLOWED_TOPICS.has(topic)) {
-    return Response.json({ error: 'Invalid topic' }, { status: 400, headers: corsHeaders(req) });
-  }
-  if (message.length < MIN_MSG || message.length > MAX_MSG) {
-    return Response.json({ error: 'Invalid message' }, { status: 400, headers: corsHeaders(req) });
+  const invalidField = Object.keys(validateContactFields({ name, email, topic, message }))[0];
+  if (invalidField) {
+    return Response.json({ error: `Invalid ${invalidField}` }, { status: 400, headers: corsHeaders(req) });
   }
 
   if (!env.RESEND_API_KEY) {

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
+import { SITE_URL } from './src/lib/siteUrl';
 const criticalShellPath = fileURLToPath(new URL('./src/critical-shell.css', import.meta.url));
 
 function perfFirstPaintPlugin() {
@@ -41,7 +42,7 @@ function emitSeoArtifacts(base: string): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
-  const base = (env.VITE_SITE_URL || 'https://wcordelo.com').replace(/\/$/, '');
+  const base = (env.VITE_SITE_URL || SITE_URL).replace(/\/$/, '');
   if (mode === 'production' && (!base.startsWith('https://') || new URL(base).hostname === 'localhost' || new URL(base).hostname === '127.0.0.1')) {
     throw new Error('Production VITE_SITE_URL must be a public HTTPS origin');
   }

@@ -9,8 +9,9 @@ import { WorkPage } from '../src/pages/Work';
 import { AboutPage } from '../src/pages/About';
 import { ContactPage } from '../src/pages/Contact';
 import { GlobalJsonLd } from '../src/seo/GlobalJsonLd';
+import { SITE_URL } from '../src/lib/siteUrl';
 
-const base = (loadEnv('production', process.cwd(), 'VITE_').VITE_SITE_URL || 'https://wcordelo.com').replace(/\/$/, '');
+const base = (loadEnv('production', process.cwd(), 'VITE_').VITE_SITE_URL || SITE_URL).replace(/\/$/, '');
 const template = await readFile('dist/client/index.html', 'utf8');
 const routes = { '/': HomePage, '/work': WorkPage, '/about': AboutPage, '/contact': ContactPage };
 for (const [path, Page] of Object.entries(routes)) {
@@ -23,7 +24,7 @@ for (const [path, Page] of Object.entries(routes)) {
     </HelmetProvider>,
   );
   const metadata = /<title>[\s\S]*?<\/title>|<meta\s[^>]*\/>|<link\s[^>]*\/>/g;
-  const head = (body.match(metadata) || []).join('\n').replaceAll('https://wcordelo.com', base);
+  const head = (body.match(metadata) || []).join('\n').replaceAll(SITE_URL, base);
   const content = body.replace(metadata, '');
   const html = template.replace(/<title>[^<]*<\/title>/, head).replace('<div id="root"></div>', `<div id="root">${content}</div>\n<noscript><style>[data-reveal]{opacity:1;transform:none}</style><p class="container">Enable JavaScript to use filters and the contact form.</p></noscript>`);
   const directory = path === '/' ? 'dist/client' : `dist/client${path}`;
