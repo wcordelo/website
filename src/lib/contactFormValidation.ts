@@ -17,8 +17,7 @@ export const CONTACT_TOPIC_LABELS: Record<ContactTopicOption, string> = {
 };
 
 const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]{1,199}$/u;
-/** Practical email — aligned with server checks */
-export const CONTACT_EMAIL_RE =
+const CONTACT_EMAIL_RE =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
 const MESSAGE_MIN = 10;

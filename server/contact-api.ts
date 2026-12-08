@@ -1,5 +1,3 @@
-/// <reference types="bun-types" />
-
 /**
  * Contact form API — run with: bun run server/contact-api.ts
  * Set RESEND_API_KEY and CONTACT_INBOX_EMAIL in .env

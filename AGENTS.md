@@ -11,3 +11,8 @@
 - Would a wrong refactor still make this test pass? If yes, it is low-signal. Delete or rewrite it.
 - Does the E2E leave an artifact someone can re-run and compare?
 - Are AGENTS.md (or CLAUDE.md / project instructions) updated so the next agent inherits these rules?
+
+## Layout rules
+
+- Unit tests go in `tests/*.test.ts`; Playwright specs go in `e2e/*.e2e.ts`. `bunfig.toml` limits `bun test` to `tests/`, and `playwright.config.ts` only matches `*.e2e.ts`.
+- Contact form rules (topics, name, email, message length) live only in `src/lib/contactFormValidation.ts`. The server imports them; do not copy them.

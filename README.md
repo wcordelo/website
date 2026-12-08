@@ -17,8 +17,10 @@ Dependencies are locked with **`bun.lock`**. **`package-lock.json`** is ignored 
 | `bun run dev` | Vite + Bun contact API together (site default `http://127.0.0.1:5173`, API **3001**). |
 | `bun run dev:site` | Vite only (no `/api` proxy target — contact form will not reach the API). |
 | `bun run dev:api` | Bun contact API only (`server/contact-api.ts`). |
-| `bun run build` | Typecheck + site assets in `dist/client/` and contact Worker in `dist/website/`. |
+| `bun run build` | Typecheck (app, config, server, and tests) + site assets in `dist/client/` and contact Worker in `dist/website/`. |
 | `bun run preview` | Build and run the production Worker locally with Wrangler. |
+| `bun run test:unit` | Bun unit tests in `tests/` (`bunfig.toml` limits `bun test` to that folder). |
+| `bun run test:e2e` | Playwright E2E specs in `e2e/*.e2e.ts`; starts the site and API itself. Same as `bun run test`. |
 
 Uses **`concurrently`** so one command starts the frontend and `POST /api/contact` handler.
 
@@ -47,7 +49,7 @@ Env vars for the API are in **`.env.example`**. Copy to **`.env`** for the Bun p
   - **`PageHelmet`** / **`GlobalJsonLd`** canonical and absolute URLs (`src/lib/siteUrl.ts`).
   - **`sitemap.xml`** and **`robots.txt`** emitted into **`dist/client/`** on **`bun run build`** (plugin in `vite.config.ts`).
 
-If `VITE_SITE_URL` is unset at build time, the plugin falls back to `http://127.0.0.1:5173` — set it for real deploys.
+If `VITE_SITE_URL` is unset at build time, the build falls back to `SITE_URL` in `src/lib/siteUrl.ts` (`https://wcordelo.com`). A production build fails if the origin is not public HTTPS.
 
 ## Layout and theming
 

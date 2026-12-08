@@ -22,6 +22,7 @@
     "cf:pages:dev": "bun run build && wrangler pages dev dist",
     "dev:e2e": "concurrently -k -n api,site -c magenta,cyan \"bun run dev:api\" \"bun run dev:site -- --host 127.0.0.1 --port 5173 --strictPort\"",
     "test": "playwright test",
+    "test:unit": "bun test",
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report e2e/artifacts/playwright-report"
   },
