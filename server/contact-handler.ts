@@ -17,7 +17,9 @@ const RATE_LIMIT_MAP_MAX = 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
 
-type RateBucket = { timestamps: number[] };
+type RateEntry = { stamp: number };
+type RateBucket = { entries: RateEntry[] };
+type RateReservation = { key: string; bucket: RateBucket; entry: RateEntry };
 
 // Best-effort in-isolate limiter only. Cloudflare WAF rate limiting on /api/contact
 // is the authoritative edge control; isolate memory is not shared across colos.
@@ -28,6 +30,11 @@ let rateLimitNow = () => Date.now();
 export function resetContactProtectionForTests(): void {
   rateLimitBuckets.clear();
   rateLimitNow = () => Date.now();
+}
+
+/** Test-only: freeze or advance the limiter clock. */
+export function setContactRateLimitNowForTests(now: number | (() => number)): void {
+  rateLimitNow = typeof now === 'function' ? now : () => now;
 }
 
 function escapeHtml(text: string): string {
@@ -226,13 +233,13 @@ function canonicalizeClientKey(header: string | null): string {
 }
 
 function pruneBucket(bucket: RateBucket, now: number): void {
-  bucket.timestamps = bucket.timestamps.filter((stamp) => now - stamp < RATE_LIMIT_WINDOW_MS);
+  bucket.entries = bucket.entries.filter((entry) => now - entry.stamp < RATE_LIMIT_WINDOW_MS);
 }
 
 function pruneExpiredEntries(now: number): void {
   for (const [key, bucket] of rateLimitBuckets) {
     pruneBucket(bucket, now);
-    if (bucket.timestamps.length === 0) rateLimitBuckets.delete(key);
+    if (bucket.entries.length === 0) rateLimitBuckets.delete(key);
   }
 }
 
@@ -244,17 +251,18 @@ function evictOldestEntries(): void {
   }
 }
 
-function reserveRateLimitSlot(key: string): { ok: true } | { ok: false; retryAfter: number } {
+function reserveRateLimitSlot(key: string): { ok: true; reservation: RateReservation } | { ok: false; retryAfter: number } {
   const now = rateLimitNow();
+  const entry: RateEntry = { stamp: now };
   const existing = rateLimitBuckets.get(key);
   if (existing) {
     pruneBucket(existing, now);
-    if (existing.timestamps.length >= RATE_LIMIT_MAX) {
-      const oldest = existing.timestamps[0] ?? now;
+    if (existing.entries.length >= RATE_LIMIT_MAX) {
+      const oldest = existing.entries[0]?.stamp ?? now;
       return { ok: false, retryAfter: Math.max(1, Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000)) };
     }
-    existing.timestamps.push(now);
-    return { ok: true };
+    existing.entries.push(entry);
+    return { ok: true, reservation: { key, bucket: existing, entry } };
   }
 
   if (rateLimitBuckets.size >= RATE_LIMIT_MAP_MAX) {
@@ -262,15 +270,18 @@ function reserveRateLimitSlot(key: string): { ok: true } | { ok: false; retryAft
     if (rateLimitBuckets.size >= RATE_LIMIT_MAP_MAX) evictOldestEntries();
   }
 
-  rateLimitBuckets.set(key, { timestamps: [now] });
-  return { ok: true };
+  const bucket: RateBucket = { entries: [entry] };
+  rateLimitBuckets.set(key, bucket);
+  return { ok: true, reservation: { key, bucket, entry } };
 }
 
-function refundRateLimitSlot(key: string): void {
-  const bucket = rateLimitBuckets.get(key);
-  if (!bucket || bucket.timestamps.length === 0) return;
-  bucket.timestamps.pop();
-  if (bucket.timestamps.length === 0) rateLimitBuckets.delete(key);
+function refundRateLimitSlot(reservation: RateReservation): void {
+  const current = rateLimitBuckets.get(reservation.key);
+  if (current !== reservation.bucket) return;
+  const index = reservation.bucket.entries.indexOf(reservation.entry);
+  if (index < 0) return;
+  reservation.bucket.entries.splice(index, 1);
+  if (reservation.bucket.entries.length === 0) rateLimitBuckets.delete(reservation.key);
 }
 
 function allowedTurnstileHostnames(req: Request, env: ContactEnv): Set<string> {
@@ -502,7 +513,7 @@ export async function handleContactRequest(req: Request, env: ContactEnv): Promi
     }
   }
 
-  const from = env.RESEND_FROM_EMAIL ?? '[REDACTED]';
+  const from = env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'; // pragma: allowlist secret
 
   const html = `
       <p><strong>Name:</strong> ${escapeHtml(name)}</p>
@@ -522,7 +533,7 @@ export async function handleContactRequest(req: Request, env: ContactEnv): Promi
   });
 
   if (!sent.ok) {
-    refundRateLimitSlot(clientKey);
+    refundRateLimitSlot(reserved.reservation);
     return jsonResponse({ error: 'Failed to send email' }, 502, origin);
   }
 

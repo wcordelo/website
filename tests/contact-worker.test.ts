@@ -3,6 +3,7 @@ import {
   CONTACT_BODY_MAX_BYTES,
   handleContactRequest,
   resetContactProtectionForTests,
+  setContactRateLimitNowForTests,
 } from '../server/contact-handler';
 import { CONTACT_HONEYPOT_FIELD } from '../src/lib/contactFormValidation';
 import worker from '../worker';
@@ -148,6 +149,29 @@ test('configured valid input invokes a mocked delivery only', async () => {
   expect(response.headers.get('Vary')).toBe('Origin');
   expect(outbound).toHaveBeenCalledTimes(1);
   expect((await response.json()).ok).toBe(true);
+});
+
+test('unset RESEND_FROM_EMAIL uses the base sender fallback', async () => {
+  const handlerSource = await Bun.file(new URL('../server/contact-handler.ts', import.meta.url)).text();
+  const fallback = handlerSource.match(/RESEND_FROM_EMAIL \?\? '([^']+)'/)?.[1];
+  expect(fallback).toContain('@');
+  const fetchMock = mock(async (_input: unknown, init?: RequestInit) => {
+    const payload = JSON.parse(String(init?.body ?? '{}')) as { from?: string };
+    expect(payload.from).toContain('@');
+    expect(payload.from).toBe(fallback);
+    return Response.json({ id: 'unit-test-id' });
+  });
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  const response = await worker.fetch(
+    new Request('https://wcordelo.com/api/contact', {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: validContact,
+    }),
+    configuredEnv,
+  );
+  expect(response.status).toBe(200);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
 test('availability reports missing settings without sending or exposing values', async () => {
@@ -551,6 +575,13 @@ test('IPv4-mapped IPv6 shares the IPv4 bucket', async () => {
   expect((await postFromIp('::ffff:198.51.100.20')).status).toBe(429);
 });
 
+test('hex IPv4-mapped IPv6 shares the IPv4 bucket', async () => {
+  for (let i = 0; i < 5; i++) {
+    expect((await postFromIp('198.51.100.7')).status).toBe(200);
+  }
+  expect((await postFromIp('::ffff:c633:6407')).status).toBe(429);
+});
+
 test('bounded eviction at >1000 keys drops oldest entries without wiping an active bucket', async () => {
   for (let i = 0; i < 999; i++) {
     const ip = `198.51.${Math.floor(i / 256)}.${i % 256}`;
@@ -566,6 +597,76 @@ test('bounded eviction at >1000 keys drops oldest entries without wiping an acti
   expect((await postFromIp('203.0.113.200')).status).toBe(200);
   expect((await postFromIp(hotIp)).status).toBe(429);
 }, 30_000);
+
+test('overlapping Resend failure refunds only its own slot across the window boundary', async () => {
+  let now = 0;
+  setContactRateLimitNowForTests(() => now);
+
+  let releaseSlow: (() => void) | undefined;
+  const slowGate = new Promise<void>((resolve) => {
+    releaseSlow = resolve;
+  });
+  let resendCalls = 0;
+  globalThis.fetch = mock(async () => {
+    resendCalls += 1;
+    if (resendCalls === 1) {
+      await slowGate;
+      return Response.json({ message: 'unavailable' }, { status: 503 });
+    }
+    return Response.json({ id: 'unit-test-id' });
+  }) as unknown as typeof fetch;
+
+  const slow = worker.fetch(
+    new Request('https://wcordelo.com/api/contact', {
+      method: 'POST',
+      headers: jsonHeaders(ALLOWED_ORIGIN, { 'CF-Connecting-IP': '203.0.113.50' }),
+      body: validContact,
+    }),
+    configuredEnv,
+  );
+
+  for (let i = 0; i < 50 && resendCalls < 1; i++) {
+    await Promise.resolve();
+  }
+  expect(resendCalls).toBe(1);
+
+  now = 5 * 60 * 1000;
+  for (let i = 0; i < 4; i++) {
+    const later = await worker.fetch(
+      new Request('https://wcordelo.com/api/contact', {
+        method: 'POST',
+        headers: jsonHeaders(ALLOWED_ORIGIN, { 'CF-Connecting-IP': '203.0.113.50' }),
+        body: validContact,
+      }),
+      configuredEnv,
+    );
+    expect(later.status).toBe(200);
+  }
+
+  releaseSlow?.();
+  expect((await slow).status).toBe(502);
+
+  now = 10 * 60 * 1000 + 1;
+  const fifthLive = await worker.fetch(
+    new Request('https://wcordelo.com/api/contact', {
+      method: 'POST',
+      headers: jsonHeaders(ALLOWED_ORIGIN, { 'CF-Connecting-IP': '203.0.113.50' }),
+      body: validContact,
+    }),
+    configuredEnv,
+  );
+  expect(fifthLive.status).toBe(200);
+
+  const blocked = await worker.fetch(
+    new Request('https://wcordelo.com/api/contact', {
+      method: 'POST',
+      headers: jsonHeaders(ALLOWED_ORIGIN, { 'CF-Connecting-IP': '203.0.113.50' }),
+      body: validContact,
+    }),
+    configuredEnv,
+  );
+  expect(blocked.status).toBe(429);
+});
 
 test('Resend 5xx refunds the reserved slot so a retry can succeed', async () => {
   let calls = 0;

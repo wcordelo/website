@@ -2,9 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 const contactApiPort = 3001;
 const sitePort = 5173;
-const e2eKey = process.env.RESEND_API_KEY ?? 're_e2e_test_key';
-const e2eInbox = process.env.CONTACT_INBOX_EMAIL ?? 'inbox@example.com';
-const e2eFrom = process.env.RESEND_FROM_EMAIL ?? 'from@example.com';
+const e2eKey = 're_e2e_test_key';
+const e2eInbox = 'inbox@example.com';
+const e2eFrom = 'from@example.com';
 
 export default defineConfig({
   testDir: 'e2e',
