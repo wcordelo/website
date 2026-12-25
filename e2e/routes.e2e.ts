@@ -38,6 +38,21 @@ test.describe('site routes', () => {
     });
   }
 
+  test('drops trailing slashes on public HTML routes', async ({ page, request }) => {
+    const redirected = await request.get('/contact/', { maxRedirects: 0 });
+    expect(redirected.status()).toBe(307);
+    expect(redirected.headers().location).toMatch(/\/contact$/);
+
+    await page.goto('/contact/');
+    await expect(page).toHaveURL(/\/contact$/);
+    await expect(page.getByRole('heading', { name: /Get in touch/i })).toBeVisible();
+
+    writeFileSync(
+      resolve('e2e/artifacts/html-handling.json'),
+      `${JSON.stringify({ from: '/contact/', status: redirected.status(), location: redirected.headers().location, landed: new URL(page.url()).pathname }, null, 2)}\n`,
+    );
+  });
+
   test('navigates across primary links', async ({ page }) => {
     await page.goto('/');
     for (const label of ['Work', 'About', 'Contact', 'Home']) {
