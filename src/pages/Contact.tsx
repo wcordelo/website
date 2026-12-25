@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { RESUME_DATA } from '../data/resume';
 import { Chrome } from '../layout/Chrome';
 import { getContactAvailability, submitContactForm } from '../lib/contactApi';
 import {
+  CONTACT_HONEYPOT_FIELD,
   CONTACT_TOPIC_LABELS,
   CONTACT_TOPIC_OPTIONS,
   type ContactTopicOption,
@@ -41,6 +42,8 @@ function ContactForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ReturnType<typeof validateContactFields>>({});
+  const [honeypot, setHoneypot] = useState('');
+  const submissionRef = useRef<{ signature: string; key: string } | null>(null);
 
   const clearFieldError = (key: keyof ContactFormState) => {
     setFieldErrors((prev) => {
@@ -65,18 +68,30 @@ function ContactForm() {
     const nextErrors = validateContactFields(trimmed);
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
+      setHoneypot('');
       return;
     }
 
+    const signature = JSON.stringify(trimmed);
+    if (!submissionRef.current || submissionRef.current.signature !== signature) {
+      submissionRef.current = { signature, key: crypto.randomUUID() };
+    }
+
     setSubmitting(true);
-    const result = await submitContactForm(trimmed);
+    const result = await submitContactForm({
+      ...trimmed,
+      [CONTACT_HONEYPOT_FIELD]: honeypot,
+      idempotencyKey: submissionRef.current.key,
+    });
     setSubmitting(false);
+    setHoneypot('');
 
     if (!result.ok) {
       setError(result.error);
       return;
     }
 
+    submissionRef.current = null;
     setSent(true);
     setForm({ name: '', email: '', topic: CONTACT_FORM_DEFAULT_TOPIC, message: '' });
     setFieldErrors({});
@@ -85,6 +100,16 @@ function ContactForm() {
 
   return (
     <form className="contact-form" onSubmit={onSubmit} noValidate>
+      <input
+        type="text"
+        name={CONTACT_HONEYPOT_FIELD}
+        value={honeypot}
+        onChange={(e) => setHoneypot(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        style={{ position: 'absolute', left: '-10000px', width: '1px', height: '1px', overflow: 'hidden' }}
+      />
       <div className="form-row">
         <div className="form-field">
           <label htmlFor="contact-name">Name</label>

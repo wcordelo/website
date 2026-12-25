@@ -1,3 +1,6 @@
+/** Shared honeypot field name. Meaningless on purpose so browsers do not autofill it. */
+export const CONTACT_HONEYPOT_FIELD = 'q_ctrl_ref';
+
 export const CONTACT_TOPIC_OPTIONS = [
   'Consulting — help us scale',
   'Full-time role',

@@ -15,4 +15,6 @@
 ## Layout rules
 
 - Unit tests go in `tests/*.test.ts`; Playwright specs go in `e2e/*.e2e.ts`. `bunfig.toml` limits `bun test` to `tests/`, and `playwright.config.ts` only matches `*.e2e.ts`.
+- Playwright serves the built Worker (`wrangler dev`) so prerendered routes and `html_handling: "drop-trailing-slash"` are exercised. The contact API still runs on port 3001 for direct `/api/contact` checks.
 - Contact form rules (topics, name, email, message length) live only in `src/lib/contactFormValidation.ts`. The server imports them; do not copy them.
+- Contact abuse controls (Origin allowlist, 32 KiB body cap, honeypot `CONTACT_HONEYPOT_FIELD`, Idempotency-Key, best-effort isolate rate limit, optional Turnstile) live in `server/contact-handler.ts`. Keep `GET /api/contact/status` free of an Origin requirement.

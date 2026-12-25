@@ -1,20 +1,34 @@
+import { CONTACT_HONEYPOT_FIELD } from './contactFormValidation';
+
 export type ContactPayload = {
   name: string;
   email: string;
   topic: string;
   message: string;
+  [CONTACT_HONEYPOT_FIELD]?: string;
+  idempotencyKey?: string;
+  turnstileToken?: string;
 };
 
 export async function submitContactForm(payload: ContactPayload): Promise<{ ok: true } | { ok: false; error: string }> {
   const base = (import.meta.env?.VITE_CONTACT_API_BASE ?? '').replace(/\/$/, '');
   const url = `${base}/api/contact`;
+  const body: ContactPayload = {
+    name: payload.name,
+    email: payload.email,
+    topic: payload.topic,
+    message: payload.message,
+    [CONTACT_HONEYPOT_FIELD]: payload[CONTACT_HONEYPOT_FIELD] ?? '',
+    ...(payload.idempotencyKey ? { idempotencyKey: payload.idempotencyKey } : {}),
+    ...(payload.turnstileToken?.trim() ? { turnstileToken: payload.turnstileToken } : {}),
+  };
 
   let res: Response;
   try {
     res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     });
   } catch {
