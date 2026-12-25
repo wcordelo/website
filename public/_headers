@@ -1,4 +1,8 @@
 # Cloudflare Pages / asset serving: long cache for hashed Vite bundles, short for HTML.
+# wrangler.jsonc routes `/assets/*` through worker.ts first so missing `/assets/*`
+# responses return `404 text/plain; charset=utf-8` with `Cache-Control: no-store`
+# instead of inheriting `404.html` + `immutable`. `_headers` still applies the
+# immutable policy to real `/assets/*` files that exist.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
