@@ -1,5 +1,7 @@
 /**
  * Contact requests run in this Worker; Vite and Wrangler serve the site assets.
+ * `/assets/*` also runs here first so a missing hashed file cannot inherit
+ * `404.html` plus `Cache-Control: immutable` from Static Assets.
  * Deploy with bun run cf:worker:deploy.
  */
 import type { ContactEnv } from './server/contact-handler';
@@ -9,8 +11,8 @@ export type Env = ContactEnv & {
   ASSETS: { fetch(input: Request | URL | string, init?: RequestInit): Promise<Response> };
 };
 
-/** Vite fingerprinted chunks — safe for immutable caching at the edge. */
-const IMMUTABLE_ASSET = /^\/assets\/[^/]+\.[A-Za-z0-9_-]{6,}\.(js|css|mjs)$/;
+const IMMUTABLE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+const IMMUTABLE_CACHE = `public, max-age=${IMMUTABLE_MAX_AGE_SECONDS}, immutable`;
 
 function applySecurityHeaders(headers: Headers): void {
   headers.set('X-Content-Type-Options', 'nosniff');
@@ -18,17 +20,30 @@ function applySecurityHeaders(headers: Headers): void {
   headers.set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 }
 
-function finalizeResponse(res: Response, pathname: string): Response {
-  const headers = new Headers(res.headers);
+function missingAssetResponse(request: Request): Response {
+  const headers = new Headers({
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
   applySecurityHeaders(headers);
+  return new Response(request.method === 'HEAD' ? null : 'Not Found', { status: 404, headers });
+}
 
-  const type = headers.get('Content-Type') ?? '';
-  if (IMMUTABLE_ASSET.test(pathname)) {
-    headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-  } else if (type.includes('text/html')) {
-    headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+async function serveAsset(request: Request, env: Env): Promise<Response> {
+  const res = await env.ASSETS.fetch(request);
+  const contentType = res.headers.get('Content-Type') ?? '';
+  if (res.status === 404 || contentType.includes('text/html')) {
+    return missingAssetResponse(request);
   }
 
+  const headers = new Headers(res.headers);
+  applySecurityHeaders(headers);
+  if (res.status === 200 || res.status === 304) {
+    const cacheControl = headers.get('Cache-Control') ?? '';
+    if (!cacheControl.includes('immutable')) {
+      headers.set('Cache-Control', IMMUTABLE_CACHE);
+    }
+  }
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
@@ -42,7 +57,10 @@ export default {
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     }
 
-    const res = await env.ASSETS.fetch(request);
-    return finalizeResponse(res, url.pathname);
+    if (url.pathname.startsWith('/assets/')) {
+      return serveAsset(request, env);
+    }
+
+    return env.ASSETS.fetch(request);
   },
 };
