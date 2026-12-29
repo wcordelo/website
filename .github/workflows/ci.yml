@@ -1,4 +1,5 @@
-# Read-only CI: typecheck, unit tests, production build, Wrangler dry-run, Playwright.
+# Read-only CI: typecheck, unit tests, production build, Wrangler dry-run plus a Worker
+# bundle check, Playwright.
 # No deploys, no secrets, no pull_request_target.
 #
 # Playwright is included: playwright.config.ts hardcodes dummy contact credentials
@@ -41,7 +42,11 @@ jobs:
         run: bun run build
 
       - name: Wrangler dry-run
-        run: bunx wrangler deploy --dry-run
+        run: bunx wrangler deploy --dry-run --outdir dist-worker
+
+      # An assets-only dry run still exits 0, so check the config and the bundle explicitly.
+      - name: Check the Worker is configured and bundled
+        run: bun run scripts/check-worker-bundle.ts wrangler.jsonc dist-worker
 
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium
