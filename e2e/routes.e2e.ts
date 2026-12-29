@@ -1,7 +1,12 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { RESUME_DATA } from '../src/data/resume';
+
+// Read the copy as data: Playwright loads specs as Node ESM, which needs an import
+// attribute for JSON, so importing src/data/resume here fails before any test runs.
+const RESUME_DATA = JSON.parse(readFileSync(resolve('src/data/resume.json'), 'utf8')) as {
+  metrics: { l: string }[];
+};
 
 type RouteCheck =
   | { path: string; kind: 'heading'; heading: RegExp | string; screenshot: string }
