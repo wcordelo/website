@@ -1,9 +1,14 @@
-import { CURRENT_ROLE } from '../data/resume';
+import { CURRENT_ROLE, RESUME_DATA } from '../data/resume';
+
+/** Lowercase the first letter unless the word is an acronym ("AI", "IT"). */
+function sentenceTail(text: string) {
+  return /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+}
 
 export const SITE_FAQ = [
   {
     question: 'Are you taking on AI enablement engagements?',
-    answer: `I’m planning to take on select AI enablement engagements in 2027 to help teams scale. I currently work as ${CURRENT_ROLE.role} at ${CURRENT_ROLE.org}.`,
+    answer: `I’m ${sentenceTail(RESUME_DATA.identity.availability)} to help teams scale. I currently work as ${CURRENT_ROLE.role} at ${CURRENT_ROLE.org}.`,
   },
   {
     question: 'What AI work do you lead at Handl Health?',
