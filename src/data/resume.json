@@ -114,11 +114,11 @@
       "blurb": "Built a web3 creator platform serving 60K+ users. The protocol generated $2M+ in revenue and distributed $1M+ in onchain incentives.",
       "highlights": [
         "Architected full-stack platform (React, Next.js, TypeScript) serving 60K+ users",
-        "Led AWS/GCP infra using Pulumi. reduced manual ops by 90%+, enabled auto-scaling",
+        "Led AWS/GCP infra using Pulumi. Reduced manual ops by 90%+ and enabled auto-scaling",
         "Shipped AI content pipelines (aggregation, validation, generation) powering 1M+ downloads",
-        "Launched Blueprint Protocol + creator monetization. drove $2M+ protocol revenue",
+        "Launched Blueprint Protocol + creator monetization. Drove $2M+ protocol revenue",
         "Designed onchain loyalty/rewards system distributing $1M+; retention 30% → 60%",
-        "Built ClickHouse + BigQuery analytics. 10× query latency reduction",
+        "Built ClickHouse + BigQuery analytics with 10× lower query latency",
         "Ingestion across Ethereum, Base, Optimism, Zora via event-driven pipelines",
         "Wallet integrations via viem, wagmi, ethers, Dynamic"
       ],
@@ -165,12 +165,12 @@
       ],
       "blurb": "Co-founded a mortgage platform and led its architecture team through seed-stage fundraising.",
       "highlights": [
-        "Architected mortgage platform. reduced loan origination time by 30%+",
+        "Architected mortgage platform. Reduced loan origination time by 30%+",
         "Built cloud-native infra on GCP + Firebase supporting production workloads",
         "Managed and mentored 10+ engineers across frontend, backend, and infra",
         "Built and launched products used by paying customers",
         "Delivered a 25%+ improvement across performance, reliability, and operations",
-        "Established CI/CD, testing, monitoring. improving deployment speed and stability",
+        "Established CI/CD, testing, and monitoring, improving deployment speed and stability",
         "Supported SOC 2 audit efforts with Drata and JAMF"
       ],
       "stack": [
