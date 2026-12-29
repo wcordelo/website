@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useState } from 'react';
+import { ensureTweakFonts } from '../lib/fonts';
 
 export type PortfolioTweaks = {
   theme: 'ink' | 'deep-space' | 'plasma' | 'revolut';
@@ -25,6 +26,7 @@ function applyTweaks(t: PortfolioTweaks) {
   root.dataset.density = t.density;
   root.dataset.heroVariant = t.heroVariant;
   root.dataset.sectionOrder = t.sectionOrder;
+  ensureTweakFonts(t);
 }
 
 export function readStoredTweaks(): PortfolioTweaks {
