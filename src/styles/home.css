@@ -357,6 +357,7 @@
   border-left: 1px solid var(--line);
 }
 
+.metrics-grid[data-count="2"] { grid-template-columns: repeat(2, 1fr); }
 @media (max-width: 900px) { .metrics-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 500px) { .metrics-grid { grid-template-columns: 1fr; } }
 

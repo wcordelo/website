@@ -1,6 +1,12 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+
+// Read the copy as data: Playwright loads specs as Node ESM, which needs an import
+// attribute for JSON, so importing src/data/resume here fails before any test runs.
+const RESUME_DATA = JSON.parse(readFileSync(resolve('src/data/resume.json'), 'utf8')) as {
+  metrics: { l: string }[];
+};
 
 type RouteCheck =
   | { path: string; kind: 'heading'; heading: RegExp | string; screenshot: string }
@@ -56,9 +62,33 @@ test.describe('site routes', () => {
   test('navigates across primary links', async ({ page }) => {
     await page.goto('/');
     for (const label of ['Work', 'About', 'Contact', 'Home']) {
-      await page.getByRole('link', { name: label, exact: true }).click();
+      await page.locator('nav[aria-label="Primary"]').getByRole('link', { name: label, exact: true }).click();
       await expect(page.locator('nav[aria-label="Primary"]')).toBeVisible();
     }
+  });
+
+  test('every page has the same footer links and the home page lists each stat once', async ({ page, request }) => {
+    const footers: Record<string, string[]> = {};
+    for (const { path } of ROUTES) {
+      await page.goto(path);
+      const footer = page.getByRole('contentinfo');
+      await expect(footer).toHaveCount(1);
+      footers[path] = await footer.getByRole('link').evaluateAll((links) =>
+        links.map((link) => `${link.getAttribute('href')} ${link.textContent?.trim()}`),
+      );
+    }
+    for (const links of Object.values(footers)) expect(links).toEqual(footers['/']);
+    expect(footers['/']).toEqual(expect.arrayContaining(['/ Home', '/work Work', '/about About', '/contact Contact']));
+
+    const html = await (await request.get('/')).text();
+    const labels = RESUME_DATA.metrics.map((metric) => metric.l);
+    const statCounts = Object.fromEntries(labels.map((label) => [label, html.split(label).length - 1]));
+    expect(statCounts).toEqual(Object.fromEntries(labels.map((label) => [label, 1])));
+
+    writeFileSync(
+      resolve('e2e/artifacts/footer-and-stats.json'),
+      `${JSON.stringify({ footers, homeStatLabelCounts: statCounts }, null, 2)}\n`,
+    );
   });
 
   test.afterAll(() => {

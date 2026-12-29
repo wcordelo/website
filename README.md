@@ -33,7 +33,7 @@ Uses **`concurrently`** so one command starts the frontend and `POST /api/contac
 | `/about` | Full-story bio, facts, skills matrix. |
 | `/contact` | Form (validated client + server), FAQ. |
 
-Static files in **`public/`** are copied to `dist/client/` as-is, including **`llms.txt`** and **`humans.txt`**.
+Static files in **`public/`** are copied to `dist/client/` as-is, including **`humans.txt`**. **`llms.txt`** is generated at build from `src/seo/llmsTxt.ts` so its availability line always matches `identity.availability` in `src/data/resume.json`.
 
 ## Contact form
 

@@ -4,7 +4,7 @@ import { CURRENT_ROLE, RESUME_DATA } from '../data/resume';
 import type { DisciplineKey } from '../data/resume.types';
 import { useTweaks } from '../hooks/useTweaks';
 import { Chrome } from '../layout/Chrome';
-import { RevolutHero } from '../components/RevolutHero';
+import { HERO_OUTCOME_COUNT, RevolutHero } from '../components/RevolutHero';
 import { PageHelmet } from '../seo/PageHelmet';
 
 const disciplineCopy: Record<DisciplineKey, string> = {
@@ -266,14 +266,18 @@ function HomeHero() {
 }
 
 function HomeMetrics() {
+  const [tweaks] = useTweaks();
+  // The default hero already lists the first metrics as "Selected outcomes"; show only the rest here.
+  const metrics = tweaks.heroVariant === 'revolut' ? RESUME_DATA.metrics.slice(HERO_OUTCOME_COUNT) : RESUME_DATA.metrics;
+  if (metrics.length === 0) return null;
   return (
     <section className="home-metrics container" data-reveal>
       <div className="section-head">
         <span className="section-idx">01</span>
         <h2 className="section-kicker">Selected results</h2>
       </div>
-      <div className="metrics-grid">
-        {RESUME_DATA.metrics.map((m, i) => (
+      <div className="metrics-grid" data-count={metrics.length}>
+        {metrics.map((m, i) => (
           <div className="metric" key={i} data-reveal style={{ transitionDelay: `${i * 60}ms` }}>
             <div className="metric-v">{m.v}</div>
             <div className="metric-l">{m.l}</div>

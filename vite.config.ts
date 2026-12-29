@@ -6,6 +6,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { SITE_URL } from './src/lib/siteUrl';
 import { buildSitemap, resolveLastmod } from './scripts/seo-artifacts';
+import { buildLlmsTxt } from './src/seo/llmsTxt';
 const criticalShellPath = fileURLToPath(new URL('./src/critical-shell.css', import.meta.url));
 
 function perfFirstPaintPlugin() {
@@ -36,6 +37,7 @@ function emitSeoArtifacts(base: string): Plugin {
       const outDir = resolve(this.environment.config.build.outDir);
       writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap);
       writeFileSync(resolve(outDir, 'robots.txt'), robots);
+      writeFileSync(resolve(outDir, 'llms.txt'), buildLlmsTxt(base));
     },
   };
 }

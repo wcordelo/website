@@ -1,5 +1,6 @@
 import { RESUME_DATA } from '../data/resume';
 import { Link } from 'react-router-dom';
+import { PRIMARY_LINKS } from '../lib/primaryLinks';
 
 export function Footer() {
   return (
@@ -16,6 +17,13 @@ export function Footer() {
             </Link>
           </div>
         </div>
+        <nav className="footer-nav" aria-label="Footer">
+          {PRIMARY_LINKS.map((link) => (
+            <Link key={link.key} to={link.to} className="footer-link">
+              {link.label}
+            </Link>
+          ))}
+        </nav>
       </div>
     </footer>
   );

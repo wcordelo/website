@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-
-type NavKey = 'home' | 'work' | 'about' | 'contact';
+import { PRIMARY_LINKS, type NavKey } from '../lib/primaryLinks';
 
 function currentKey(pathname: string): NavKey | null {
   if (pathname === '/' || pathname === '') return 'home';
@@ -10,13 +9,6 @@ function currentKey(pathname: string): NavKey | null {
   if (pathname.startsWith('/contact')) return 'contact';
   return null;
 }
-
-const links: { to: string; label: string; key: NavKey }[] = [
-  { to: '/', label: 'Home', key: 'home' },
-  { to: '/work', label: 'Work', key: 'work' },
-  { to: '/about', label: 'About', key: 'about' },
-  { to: '/contact', label: 'Contact', key: 'contact' },
-];
 
 export function Nav() {
   const { pathname } = useLocation();
@@ -94,7 +86,7 @@ export function Nav() {
           <span className="visually-hidden">{menuOpen ? 'Close menu' : 'Open menu'}</span>
         </button>
         <div className="nav-links" id="primary-nav-links">
-          {links.map((l) => (
+          {PRIMARY_LINKS.map((l) => (
             <NavLink
               key={l.key}
               to={l.to}
