@@ -46,3 +46,17 @@ test('home page shows every stat label exactly once', () => {
   const counts = Object.fromEntries(RESUME_DATA.metrics.map((metric) => [metric.l, count(html, metric.l)]));
   expect(counts).toEqual(Object.fromEntries(RESUME_DATA.metrics.map((metric) => [metric.l, 1])));
 });
+
+test('all four pages render the same footer landmark with the primary routes', () => {
+  const footers = ([['/', HomePage], ['/work', WorkPage], ['/about', AboutPage], ['/contact', ContactPage]] as const).map(([path, Page]) => {
+    const html = render(path, Page);
+    const start = html.indexOf('<footer');
+    expect(start).toBeGreaterThan(html.indexOf('</main>'));
+    expect(count(html, '<footer')).toBe(1);
+    const footer = html.slice(start, html.indexOf('</footer>', start));
+    return [...footer.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map(([, href, label]) => `${href} ${label.replace(/<[^>]+>/g, '').trim()}`);
+  });
+  for (const links of footers.slice(1)) expect(links).toEqual(footers[0]);
+  expect(footers[0]).toEqual(expect.arrayContaining(['/ Home', '/work Work', '/about About', '/contact Contact']));
+  expect(footers[0].some((link) => /^\S+\/ /.test(link) && !link.startsWith('/ '))).toBe(false);
+});

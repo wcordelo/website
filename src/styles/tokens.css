@@ -395,7 +395,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   margin: 0 auto;
   padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px));
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr auto;
   gap: var(--sp-3);
   align-items: end;
   font-family: var(--font-body);
@@ -403,6 +403,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+
+.footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.footer-link {
+  padding: 0.25rem 0;
+  transition: color 0.2s;
+}
+.footer-link:hover, .footer-link:focus-visible { color: var(--accent); }
 
 .footer-giant {
   font-family: var(--font-display);
