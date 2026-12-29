@@ -476,13 +476,7 @@
   padding: 0.35rem 0.75rem;
   background: var(--bg-elev);
   border: 1px solid transparent;
-  transition: all 0.2s;
   cursor: default;
-}
-.skill-item:hover {
-  background: var(--accent);
-  color: var(--bg);
-  transform: translateY(-2px);
 }
 
 /* ---------- Contact ---------- */
