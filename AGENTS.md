@@ -12,6 +12,10 @@
 - Does the E2E leave an artifact someone can re-run and compare?
 - Are AGENTS.md (or CLAUDE.md / project instructions) updated so the next agent inherits these rules?
 
+## CI
+
+- CI runs `wrangler deploy --dry-run --outdir dist-worker`, then `scripts/check-worker-bundle.ts`, which fails if `wrangler.jsonc` loses `main`, `main` points at a missing file, `/api/*` stops running the Worker first, or the bundle lacks `/api/contact`. Covered by `tests/worker-bundle-check.test.ts`.
+
 ## Layout rules
 
 - Unit tests go in `tests/*.test.ts`; Playwright specs go in `e2e/*.e2e.ts`. `bunfig.toml` limits `bun test` to `tests/`, and `playwright.config.ts` only matches `*.e2e.ts`.
@@ -20,4 +24,3 @@
 - Contact abuse controls (Origin allowlist, 32 KiB body cap, honeypot `CONTACT_HONEYPOT_FIELD`, Idempotency-Key, best-effort isolate rate limit, optional Turnstile) live in `server/contact-handler.ts`. Keep `GET /api/contact/status` free of an Origin requirement.
 - `/assets/*` is `run_worker_first` in `wrangler.jsonc`. Missing assets must return `404 text/plain; charset=utf-8` with `Cache-Control: no-store`; real hashed files keep `immutable`. Cover this in `tests/assets-worker.test.ts` and `e2e/assets-and-recovery.e2e.ts` (`e2e/artifacts/assets-and-recovery.json`).
 - Route chunks load through `lazyPage` (`src/lib/lazyPage.ts`). A failed dynamic import reloads once per 60s when online and `sessionStorage` works; otherwise `RouteErrorBoundary` shows Nav plus the reload alert. A rejected `React.lazy()` stays cached until a full reload.
-- CI runs `wrangler deploy --dry-run --outdir dist-worker`, then `scripts/check-worker-bundle.ts`, which fails if `wrangler.jsonc` loses `main`, `main` points at a missing file, `/api/*` stops running the Worker first, or the bundle lacks `/api/contact`. Covered by `tests/worker-bundle-check.test.ts`.
