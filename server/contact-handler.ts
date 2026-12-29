@@ -6,7 +6,14 @@ export type ContactEnv = {
   RESEND_FROM_EMAIL?: string;
   ALLOWED_ORIGINS?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** Cloudflare Workers rate limiting binding (wrangler.jsonc `ratelimits`). Optional: unit tests and Bun dev run without it. */
+  CONTACT_RATE_LIMITER?: RateLimitBinding;
 };
+
+export type RateLimitBinding = { limit(options: { key: string }): Promise<{ success: boolean }> };
+
+/** Must match the `simple.period` of CONTACT_RATE_LIMITER in wrangler.jsonc. */
+const RATE_LIMIT_BINDING_PERIOD_SECONDS = 60;
 
 export const CONTACT_BODY_MAX_BYTES = 32 * 1024;
 
@@ -337,10 +344,29 @@ async function verifyTurnstile(
   return allowedTurnstileHostnames(req, env).has(rec.hostname.toLowerCase()) && rec.hostname === rec.hostname.toLowerCase();
 }
 
+type SendResult = { ok: true; id: string | null } | { ok: false; reason: 'error' | 'in_progress' | 'key_conflict' };
+
+/** Edge limiter first; a binding outage falls back to the isolate limiter rather than closing the form. */
+async function edgeRateLimitAllows(binding: RateLimitBinding | undefined, key: string): Promise<boolean> {
+  if (!binding) return true;
+  try {
+    const { success } = await binding.limit({ key });
+    return success;
+  } catch {
+    console.error('Rate limit binding failed; using the isolate limiter only');
+    return true;
+  }
+}
+
+/** Email header values must be single-line; collapse CR, LF and other whitespace runs. */
+function headerSafe(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
 async function sendViaResend(
   apiKey: string,
   params: { from: string; to: string; replyTo: string; subject: string; html: string; idempotencyKey?: string },
-): Promise<{ ok: true; id: string | null } | { ok: false }> {
+): Promise<SendResult> {
   let res: Response;
   try {
     res = await fetch('https://api.resend.com/emails', {
@@ -361,7 +387,7 @@ async function sendViaResend(
     });
   } catch {
     console.error('Email delivery request failed');
-    return { ok: false };
+    return { ok: false, reason: 'error' };
   }
 
   let data: unknown;
@@ -373,7 +399,12 @@ async function sendViaResend(
 
   if (!res.ok) {
     console.error('Email delivery provider returned status:', res.status);
-    return { ok: false };
+    if (res.status === 409 && typeof data === 'object' && data !== null) {
+      const name = (data as { name?: unknown }).name;
+      if (name === 'concurrent_idempotent_requests') return { ok: false, reason: 'in_progress' };
+      if (name === 'invalid_idempotent_request') return { ok: false, reason: 'key_conflict' };
+    }
+    return { ok: false, reason: 'error' };
   }
 
   const id =
@@ -496,6 +527,11 @@ export async function handleContactRequest(req: Request, env: ContactEnv): Promi
 
   const clientIpHeader = req.headers.get('cf-connecting-ip');
   const clientKey = canonicalizeClientKey(clientIpHeader);
+  if (!(await edgeRateLimitAllows(env.CONTACT_RATE_LIMITER, `${url.pathname}:${clientKey}`))) {
+    return jsonResponse({ error: 'Too many requests' }, 429, origin, {
+      'Retry-After': String(RATE_LIMIT_BINDING_PERIOD_SECONDS),
+    });
+  }
   const reserved = reserveRateLimitSlot(clientKey);
   if (!reserved.ok) {
     return jsonResponse({ error: 'Too many requests' }, 429, origin, { 'Retry-After': String(reserved.retryAfter) });
@@ -527,13 +563,20 @@ export async function handleContactRequest(req: Request, env: ContactEnv): Promi
     from,
     to,
     replyTo: email,
-    subject: `[Portfolio contact] ${topic} — ${name}`,
+    subject: headerSafe(`[Portfolio contact] ${topic} — ${name}`),
     html,
     idempotencyKey: idempotency.key,
   });
 
   if (!sent.ok) {
+    if (sent.reason === 'in_progress') {
+      // The same submission is already being sent; the first request delivers it.
+      return jsonResponse({ ok: true, pending: true }, 202, origin);
+    }
     refundRateLimitSlot(reserved.reservation);
+    if (sent.reason === 'key_conflict') {
+      return jsonResponse({ error: 'This message changed after it was sent. Please reload the page and try again.' }, 409, origin);
+    }
     return jsonResponse({ error: 'Failed to send email' }, 502, origin);
   }
 

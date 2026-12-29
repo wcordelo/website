@@ -9,6 +9,7 @@ import {
   type ContactTopicOption,
   validateContactFields,
 } from '../lib/contactFormValidation';
+import { TURNSTILE_SITE_KEY, TurnstileWidget, type TurnstileHandle } from '../components/TurnstileWidget';
 import { ContactFaqJsonLd } from '../seo/GlobalJsonLd';
 import { PageHelmet } from '../seo/PageHelmet';
 import { SITE_FAQ } from '../seo/siteFaq';
@@ -44,6 +45,10 @@ function ContactForm() {
   const [fieldErrors, setFieldErrors] = useState<ReturnType<typeof validateContactFields>>({});
   const [honeypot, setHoneypot] = useState('');
   const submissionRef = useRef<{ signature: string; key: string } | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const turnstileRef = useRef<TurnstileHandle | null>(null);
+  const verified = !TURNSTILE_SITE_KEY || turnstileToken !== null;
 
   const clearFieldError = (key: keyof ContactFormState) => {
     setFieldErrors((prev) => {
@@ -58,7 +63,7 @@ function ContactForm() {
     e.preventDefault();
     setError(null);
     setSent(false);
-    if (delivery !== 'available') return;
+    if (delivery !== 'available' || !verified) return;
     const trimmed = {
       name: form.name.trim(),
       email: form.email.trim(),
@@ -82,9 +87,12 @@ function ContactForm() {
       ...trimmed,
       [CONTACT_HONEYPOT_FIELD]: honeypot,
       idempotencyKey: submissionRef.current.key,
+      ...(turnstileToken ? { turnstileToken } : {}),
     });
     setSubmitting(false);
     setHoneypot('');
+    // A Turnstile token is single-use, so get a fresh one after every attempt.
+    turnstileRef.current?.reset();
 
     if (!result.ok) {
       setError(result.error);
@@ -214,11 +222,25 @@ function ContactForm() {
           </p>
         )}
       </div>
+      <TurnstileWidget
+        handleRef={turnstileRef}
+        onToken={(token) => {
+          setTurnstileToken(token);
+          if (token) setTurnstileFailed(false);
+        }}
+        onError={() => setTurnstileFailed(true)}
+      />
       <div className="form-submit">
-        <button type="submit" className="btn btn-primary" disabled={submitting || delivery !== 'available'}>
-          {submitting ? 'Sending…' : delivery === 'checking' ? 'Checking…' : 'Send'} <span className="arrow">→</span>
+        <button type="submit" className="btn btn-primary" disabled={submitting || delivery !== 'available' || !verified}>
+          {submitting ? 'Sending…' : delivery === 'checking' ? 'Checking…' : !verified ? 'Verifying…' : 'Send'}{' '}
+          <span className="arrow">→</span>
         </button>
       </div>
+      {turnstileFailed && (
+        <div className="form-error" role="status">
+          The spam check could not load. Please reload the page and try again.
+        </div>
+      )}
       {(delivery === 'unavailable' || delivery === 'error') && (
         <div className="form-error">
           <p role="status">{delivery === 'error' ? 'Could not check message delivery. Please try again.' : 'Message delivery is temporarily unavailable. Please check back later.'}</p>

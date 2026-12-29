@@ -4,3 +4,6 @@
 RESEND_API_KEY=re_xxxxxxxxx
 CONTACT_INBOX_EMAIL=you@example.com
 RESEND_FROM_EMAIL=onboarding@resend.dev
+# Optional: Turnstile secret. Leave unset locally to skip verification.
+# Cloudflare test secret that always passes: 1x0000000000000000000000000000000AA
+# TURNSTILE_SECRET_KEY=
