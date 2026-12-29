@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { RESUME_DATA } from '../data/resume';
 
+/** How many of RESUME_DATA.metrics the hero shows as "Selected outcomes". */
+export const HERO_OUTCOME_COUNT = 4;
+
 export function RevolutHero() {
   const { identity, hero, disciplines, metrics } = RESUME_DATA;
   const [givenName, ...familyName] = identity.name.split(' ');
@@ -38,7 +41,7 @@ export function RevolutHero() {
         </svg>
         <div className="revolut-stage-label"><span>Selected outcomes</span><span>{identity.education}</span></div>
         <div className="revolut-outcomes">
-          {metrics.slice(0, 4).map((metric) => (
+          {metrics.slice(0, HERO_OUTCOME_COUNT).map((metric) => (
             <div className="revolut-outcome" key={metric.l}>
               <span className="revolut-outcome-value">{metric.v}</span>
               <span>{metric.l}</span>
