@@ -236,6 +236,9 @@ function ContactForm() {
           <span className="arrow">→</span>
         </button>
       </div>
+      <p className="form-privacy">
+        Your details are used only to reply to you. The message goes to my inbox by email, and this site keeps no copy.
+      </p>
       {turnstileFailed && (
         <div className="form-error" role="status">
           The spam check could not load. Please reload the page and try again.

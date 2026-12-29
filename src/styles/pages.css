@@ -638,6 +638,12 @@
   margin-top: var(--sp-1);
 }
 
+.form-privacy {
+  margin: 0.75rem 0 0;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
 .form-success {
   padding: var(--sp-3);
   border: 1px solid var(--accent);
