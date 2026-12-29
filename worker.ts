@@ -20,6 +20,14 @@ function applySecurityHeaders(headers: Headers): void {
   headers.set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 }
 
+/** Every /api/* response: security headers plus no-store, so no browser or proxy caches it. */
+function withApiHeaders(res: Response): Response {
+  const headers = new Headers(res.headers);
+  applySecurityHeaders(headers);
+  headers.set('Cache-Control', 'no-store');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 function missingAssetResponse(request: Request): Response {
   const headers = new Headers({
     'Content-Type': 'text/plain; charset=utf-8',
@@ -52,9 +60,12 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/contact' || url.pathname === '/api/contact/status') {
       const res = await handleContactRequest(request, env);
-      const headers = new Headers(res.headers);
-      applySecurityHeaders(headers);
-      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+      return withApiHeaders(res);
+    }
+
+    if (url.pathname.startsWith('/api/')) {
+      // Unknown API paths keep the Static Assets 404 body but are never cached.
+      return withApiHeaders(await env.ASSETS.fetch(request));
     }
 
     if (url.pathname.startsWith('/assets/')) {
