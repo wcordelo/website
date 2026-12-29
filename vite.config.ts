@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { SITE_URL } from './src/lib/siteUrl';
+import { buildSitemap, resolveLastmod } from './scripts/seo-artifacts';
 const criticalShellPath = fileURLToPath(new URL('./src/critical-shell.css', import.meta.url));
 
 function perfFirstPaintPlugin() {
@@ -30,8 +31,7 @@ function emitSeoArtifacts(base: string): Plugin {
     closeBundle() {
       if (this.environment.name !== 'client') return;
       const paths = ['/', '/work', '/about', '/contact'];
-      const locs = paths.map((p) => `  <url>\n    <loc>${base}${p === '/' ? '/' : p}</loc>\n  </url>`);
-      const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locs.join('\n')}\n</urlset>\n`;
+      const sitemap = buildSitemap(base, paths, resolveLastmod());
       const robots = `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`;
       const outDir = resolve(this.environment.config.build.outDir);
       writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap);

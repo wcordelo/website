@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { lazyPage } from './lib/lazyPage';
 import { HomePage } from './pages/Home';
+import { NotFoundPage } from './pages/NotFound';
 import { GlobalJsonLd } from './seo/GlobalJsonLd';
 
 const WorkPage = lazyPage(() => import('./pages/Work').then((m) => ({ default: m.WorkPage })));
@@ -28,6 +29,7 @@ export default function App() {
               <Route path="/work" element={<WorkPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
         </RouteErrorBoundary>

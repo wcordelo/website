@@ -3,12 +3,12 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 
 type NavKey = 'home' | 'work' | 'about' | 'contact';
 
-function currentKey(pathname: string): NavKey {
+function currentKey(pathname: string): NavKey | null {
   if (pathname === '/' || pathname === '') return 'home';
   if (pathname.startsWith('/work')) return 'work';
   if (pathname.startsWith('/about')) return 'about';
   if (pathname.startsWith('/contact')) return 'contact';
-  return 'home';
+  return null;
 }
 
 const links: { to: string; label: string; key: NavKey }[] = [
